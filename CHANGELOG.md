@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.7
 
+- Security: the local API no longer answers arbitrary web pages. The
+  wildcard CORS header is gone (only the torspeed extension gets CORS),
+  requests with a foreign `Origin` or a non-loopback `Host` (DNS
+  rebinding) are rejected with 403, and every endpoint except
+  `/api/status` requires POST. The printed bookmarklet was removed – it
+  relied on cross-site access.
 - System proxy → Tor now works on Windows too: it writes the user-scope
   WinINET settings (`socks=host:port`, loopback exempted) and broadcasts
   the change so running apps pick it up. Same semantics as the
@@ -22,12 +28,6 @@
   fingerprint not), the two usage modes (Brave+extension vs Tor
   Browser+daemon) and the hard limits (TCP only, speed ceiling, pin
   tradeoff).
-- Security: the local API no longer answers arbitrary web pages. The
-  wildcard CORS header is gone (only the torspeed extension gets CORS),
-  requests with a foreign `Origin` or a non-loopback `Host` (DNS
-  rebinding) are rejected with 403, and every endpoint except
-  `/api/status` requires POST. The printed bookmarklet was removed – it
-  relied on cross-site access.
 - Hunt display: the big number only turns green while a running probe
   exceeds the leading settled score – a spike you can actually act on.
 - Stopping a hunt mid-candidate now discards that candidate's partial
@@ -35,6 +35,10 @@
   keep best" always keeps the best *verified* exit.
 - `best_mbps` is a true peak again – a degraded incumbent retest no
   longer overwrites it with a lower value.
+- Extension files changed (manifest now `0.7`) – after upgrading, re-run
+  `torspeed --install-ext` and reload the unpacked extension so the
+  files match the binary. On Windows this also (re)writes the native
+  messaging host registration, replacing any hand-written manifest.
 
 ## v0.6
 
