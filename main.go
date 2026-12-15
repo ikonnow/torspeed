@@ -3023,7 +3023,7 @@ func (s *server) api(w http.ResponseWriter, r *http.Request) {
 			"daemon": dName, "daemons": dlist,
 			"boost": boosting, "boost_auto": boostAuto,
 			"boost_probes": boostProbes, "boost_switches": boostSwitches,
-			"probe": probeState,
+			"probe": probeState, "version": version,
 		})
 	case "/api/daemon":
 		s.stopBoost() // the pin lives on the old daemon – stats stay, loop stops
@@ -3285,7 +3285,8 @@ const poll=()=>fetch('/api/status').then(r=>r.json()).then(s=>{
  document.getElementById('res').textContent=fmtRes(s);
  let t=s.pinned_exit?'Pinned: '+(s.pinned_name||s.pinned_exit.slice(0,12)+'…')
   :'Random exit (not pinned)';
- document.getElementById('stat').textContent=(hunting?'Hunting… ':'')+t;
+ document.getElementById('stat').textContent=(hunting?'Hunting… ':'')+t+
+  (s.version?' · '+s.version:'');
  const dl=s.daemons||[],ds=document.getElementById('ds'),
   key=dl.map(x=>x.addr+(x.ready?1:0)).join();
  if(key!==dkey){dkey=key;ds.innerHTML='';

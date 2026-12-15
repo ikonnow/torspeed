@@ -7,6 +7,9 @@
   the change so running apps pick it up. Same semantics as the
   macOS/GNOME backends: proxy-aware SOCKS-capable apps follow, others
   bypass.
+- Popup and dashboard show the build version next to the pin status –
+  `/api/status` now reports `version` (ldflags-stamped, `dev` for local
+  builds).
 - Security: the local API no longer answers arbitrary web pages. The
   wildcard CORS header is gone (only the torspeed extension gets CORS),
   requests with a foreign `Origin` or a non-loopback `Host` (DNS

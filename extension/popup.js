@@ -31,7 +31,7 @@ $('dl').textContent=L.dm;$('bl').textContent=L.bl;VS.textContent=L.vs;
 MB.textContent=L.meas;
 let hunting=false,dkey='',noTor=false,lastS=null,progAt=0,
  live='–',huntBest={v:0,n:''},liveProbe={v:0,n:''},
- shownV=0,anim=0,lastGen=-1;
+ shownV=0,anim=0,lastGen=-1,ver='';
 // While a hunt runs, the big number behaves like a speedometer needle:
 // a faster probe pushes it up instantly, then it glides back down to
 // the true mean – the settled value is the one that gets pinned.
@@ -85,7 +85,7 @@ function renderStat(){
   t=L.pin+(lastS.pinned_name||lastS.pinned_exit.slice(0,12)+'…');
  else t=L.rand;
  if(hunting)t=L.run+' '+t;
- T.textContent=t;}
+ T.textContent=t+(ver?' · '+ver:'');}
 const fmtRes=s=>{
  const bN=(s.best_at||0)>=(s.last_at||0);
  const v=bN?s.best_mbps:s.last_mbps,t=bN?s.best_at:s.last_at;
@@ -97,7 +97,7 @@ const fmtRes=s=>{
  if(s.direct_mbps>0)parts.push(L.dir+' '+Math.round(s.direct_mbps)+' Mbit/s');
  return parts.length?parts.join(' · '):'–';};
 function poll(){fetch(API+'/api/status').then(r=>r.json()).then(s=>{
- lastS=s;
+ lastS=s;ver=s.version||'';
  const dl=s.daemons||[],key=dl.map(x=>x.addr+(x.ready?1:0)).join();
  if(key!==dkey){dkey=key;DS.innerHTML='';
   dl.forEach(x=>{const o=document.createElement('option');
