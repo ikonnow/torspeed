@@ -13,6 +13,10 @@
 - Extension: a failed native-host spawn (host missing or no reply) now
   retries after 15 s instead of waiting the full 60 s throttle – a dead
   daemon no longer leaves "Browser über Tor" dark for a minute.
+- README rewritten: compact format, honest privacy table (IP protected,
+  fingerprint not), the two usage modes (Brave+extension vs Tor
+  Browser+daemon) and the hard limits (TCP only, speed ceiling, pin
+  tradeoff).
 - Security: the local API no longer answers arbitrary web pages. The
   wildcard CORS header is gone (only the torspeed extension gets CORS),
   requests with a foreign `Origin` or a non-loopback `Host` (DNS
