@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- System proxy → Tor now works on Windows too: it writes the user-scope
+  WinINET settings (`socks=host:port`, loopback exempted) and broadcasts
+  the change so running apps pick it up. Same semantics as the
+  macOS/GNOME backends: proxy-aware SOCKS-capable apps follow, others
+  bypass.
 - Security: the local API no longer answers arbitrary web pages. The
   wildcard CORS header is gone (only the torspeed extension gets CORS),
   requests with a foreign `Origin` or a non-loopback `Host` (DNS

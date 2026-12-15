@@ -1315,6 +1315,37 @@ func proxySet(on bool, socksAddr string) error {
 		return exec.Command("gsettings", "set",
 			"org.gnome.system.proxy", "mode", "none").Run()
 	}
+	// Windows: user-scope WinINET settings – covers proxy-aware apps
+	// (Chrome, Edge, .NET). Socks entry only, matching the macOS/GNOME
+	// semantics; loopback is exempted so the local API stays reachable.
+	if runtime.GOOS == "windows" {
+		const regKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`
+		if on {
+			host, port, _ := net.SplitHostPort(socksAddr)
+			if host == "" {
+				host = "127.0.0.1"
+			}
+			if port == "" {
+				port = "9050"
+			}
+			for _, c := range [][]string{
+				{"add", regKey, "/v", "ProxyServer", "/t", "REG_SZ",
+					"/d", "socks=" + host + ":" + port, "/f"},
+				{"add", regKey, "/v", "ProxyOverride", "/t", "REG_SZ",
+					"/d", "localhost;127.*;[::1];<-loopback>", "/f"},
+				{"add", regKey, "/v", "ProxyEnable", "/t", "REG_DWORD",
+					"/d", "1", "/f"},
+			} {
+				exec.Command("reg", c...).Run()
+			}
+		} else {
+			exec.Command("reg", "add", regKey, "/v", "ProxyEnable",
+				"/t", "REG_DWORD", "/d", "0", "/f").Run()
+		}
+		// broadcast the change so running apps re-read it (no logoff)
+		return exec.Command("Rundll32.exe",
+			"user32.dll,UpdatePerUserSystemParameters", "1", "True").Run()
+	}
 	return errors.New("OS not supported – set the proxy manually")
 }
 
@@ -1334,6 +1365,12 @@ var proxyStateProbe = func() bool {
 		out, _ := exec.Command("gsettings", "get",
 			"org.gnome.system.proxy", "mode").Output()
 		return strings.Contains(string(out), "manual")
+	}
+	if runtime.GOOS == "windows" {
+		out, _ := exec.Command("reg", "query",
+			`HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`,
+			"/v", "ProxyEnable").Output()
+		return strings.Contains(string(out), "0x1")
 	}
 	return false
 }
@@ -1359,6 +1396,24 @@ var proxyPortProbe = func() string {
 			"org.gnome.system.proxy.socks", "port").Output()
 		if err == nil {
 			return strings.TrimSpace(string(out))
+		}
+	}
+	if runtime.GOOS == "windows" {
+		out, _ := exec.Command("reg", "query",
+			`HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`,
+			"/v", "ProxyServer").Output()
+		for _, l := range strings.Split(string(out), "\n") {
+			f := strings.Fields(l)
+			if len(f) >= 3 && f[0] == "ProxyServer" {
+				// "socks=host:port" or the plain "host:port" form
+				v := f[len(f)-1]
+				if i := strings.Index(v, "socks="); i >= 0 {
+					v = v[i+6:]
+				}
+				if _, port, err := net.SplitHostPort(v); err == nil {
+					return port
+				}
+			}
 		}
 	}
 	return ""
