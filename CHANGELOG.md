@@ -7,6 +7,11 @@
   the change so running apps pick it up. Same semantics as the
   macOS/GNOME backends: proxy-aware SOCKS-capable apps follow, others
   bypass.
+- `--install-ext` on Windows now registers the native messaging host
+  itself: the manifest goes next to the extension files and each
+  browser's HKCU key (`BraveSoftware\Brave-Browser`, `Google\Chrome`)
+  points at it – no more manual registry editing, so the extension can
+  auto-start `torspeed --serve` out of the box.
 - Popup and dashboard show the build version next to the pin status –
   `/api/status` now reports `version` (ldflags-stamped, `dev` for local
   builds).

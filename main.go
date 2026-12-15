@@ -61,7 +61,7 @@ var (
 	fInstX   = flag.Bool("install-ext", false, "write browser extension + instructions")
 	fMaxMB   = flag.Int64("maxmb", 20, "max MB per speed test")
 	fStartT  = flag.Bool("start-tor", false, "start own Tor daemon (needs 'tor' in PATH)")
-	fProxy   = flag.Bool("proxy", false, "set the system SOCKS proxy to Tor (macOS/GNOME)")
+	fProxy   = flag.Bool("proxy", false, "set the system SOCKS proxy to Tor (macOS/GNOME/Windows)")
 	fNoProxy = flag.Bool("noproxy", false, "turn the system proxy off again")
 	fCompare = flag.Bool("compare", false, "measure all Tor daemons against each other")
 	fVer     = flag.Bool("version", false, "print version and exit")
@@ -3447,19 +3447,70 @@ func nmHostDirs() []string {
 	}
 }
 
-func installNMHost() error {
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	self, _ = filepath.EvalSymlinks(self)
-	manifest := fmt.Sprintf(`{
+// nmManifest renders the native host manifest. %q doubles the backslashes
+// of Windows paths, which keeps the output valid JSON.
+func nmManifest(self string) string {
+	return fmt.Sprintf(`{
  "name": "com.torspeed.host",
  "description": "torspeed native host",
  "path": %q,
  "type": "stdio",
  "allowed_origins": ["chrome-extension://%s/"]
 }`, self, extID)
+}
+
+// nmRegAddFn registers the manifest as a key's default value; a var so
+// tests can capture instead of touching the real registry.
+var nmRegAddFn = func(key, manifestPath string) error {
+	return exec.Command("reg", "add", key, "/ve", "/d", manifestPath, "/f").Run()
+}
+
+// nmRegRoots are the HKCU roots Chromium-family browsers scan for native
+// messaging hosts on Windows (no directory drop like macOS/Linux).
+var nmRegRoots = []string{
+	`Software\BraveSoftware\Brave-Browser\NativeMessagingHosts`,
+	`Software\Google\Chrome\NativeMessagingHosts`,
+}
+
+// installNMHostWindows writes the manifest next to the extension files
+// and points each browser's HKCU key at it – partial success counts, like
+// the per-browser directory writes on the other platforms.
+func installNMHostWindows(manifest string) error {
+	base := filepath.Join(os.Getenv("USERPROFILE"), "src", "torspeed")
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		return err
+	}
+	p := filepath.Join(base, "com.torspeed.host.json")
+	if err := os.WriteFile(p, []byte(manifest), 0o644); err != nil {
+		return err
+	}
+	fmt.Println("  NM host manifest:", p)
+	var written []string
+	for _, root := range nmRegRoots {
+		key := `HKCU\` + root + `\com.torspeed.host`
+		if err := nmRegAddFn(key, p); err == nil {
+			written = append(written, key)
+		}
+	}
+	if len(written) == 0 {
+		return errors.New("no browser registry key writable")
+	}
+	for _, k := range written {
+		fmt.Println("  NM host registry:", k)
+	}
+	return nil
+}
+
+func installNMHost() error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	self, _ = filepath.EvalSymlinks(self)
+	manifest := nmManifest(self)
+	if runtime.GOOS == "windows" {
+		return installNMHostWindows(manifest)
+	}
 	var written []string
 	for _, d := range nmHostDirs() {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -3469,10 +3520,6 @@ func installNMHost() error {
 		if err := os.WriteFile(p, []byte(manifest), 0o644); err == nil {
 			written = append(written, p)
 		}
-	}
-	if runtime.GOOS == "windows" {
-		fmt.Println("  (Windows: NM host registry entries must be added manually)")
-		return nil
 	}
 	if len(written) == 0 {
 		return errors.New("no NativeMessagingHosts directory writable")

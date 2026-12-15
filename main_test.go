@@ -2072,3 +2072,66 @@ func TestTorBinaryBraveWindows(t *testing.T) {
 		t.Fatalf("torBinary() = %q, want %q", got, exe)
 	}
 }
+
+// Windows has no NativeMessagingHosts directory – installNMHostWindows
+// writes the manifest next to the extension files and registers it per
+// browser as the default value of an HKCU key.
+func TestInstallNMHostWindows(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("USERPROFILE", root)
+	var regs []string
+	old := nmRegAddFn
+	nmRegAddFn = func(key, manifestPath string) error {
+		regs = append(regs, key+" -> "+manifestPath)
+		return nil
+	}
+	defer func() { nmRegAddFn = old }()
+
+	if err := installNMHostWindows(`{"name":"com.torspeed.host"}`); err != nil {
+		t.Fatal(err)
+	}
+	wantManifest := filepath.Join(root, "src", "torspeed", "com.torspeed.host.json")
+	data, err := os.ReadFile(wantManifest)
+	if err != nil {
+		t.Fatalf("manifest not written: %v", err)
+	}
+	if !strings.Contains(string(data), "com.torspeed.host") {
+		t.Fatalf("manifest content wrong: %s", data)
+	}
+	want := []string{
+		`HKCU\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.torspeed.host` + " -> " + wantManifest,
+		`HKCU\Software\Google\Chrome\NativeMessagingHosts\com.torspeed.host` + " -> " + wantManifest,
+	}
+	if len(regs) != len(want) {
+		t.Fatalf("reg adds = %v, want %v", regs, want)
+	}
+	for i := range want {
+		if regs[i] != want[i] {
+			t.Errorf("reg add %d = %q, want %q", i, regs[i], want[i])
+		}
+	}
+}
+
+// The generated manifest must be valid JSON even for Windows paths –
+// single backslashes in the binary path broke hand-written manifests.
+func TestNMManifestValidJSON(t *testing.T) {
+	const exe = `C:\Users\x\bin\torspeed.exe`
+	var parsed struct {
+		Name    string   `json:"name"`
+		Path    string   `json:"path"`
+		Type    string   `json:"type"`
+		Origins []string `json:"allowed_origins"`
+	}
+	if err := json.Unmarshal([]byte(nmManifest(exe)), &parsed); err != nil {
+		t.Fatalf("manifest is not valid JSON: %v", err)
+	}
+	if parsed.Path != exe {
+		t.Errorf("path = %q, want %q", parsed.Path, exe)
+	}
+	if parsed.Type != "stdio" || parsed.Name != "com.torspeed.host" {
+		t.Errorf("name/type wrong: %+v", parsed)
+	}
+	if len(parsed.Origins) != 1 || parsed.Origins[0] != extOrigin+"/" {
+		t.Errorf("allowed_origins = %v, want [%s/]", parsed.Origins, extOrigin)
+	}
+}
