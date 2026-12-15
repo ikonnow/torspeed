@@ -10,6 +10,9 @@
 - Popup and dashboard show the build version next to the pin status –
   `/api/status` now reports `version` (ldflags-stamped, `dev` for local
   builds).
+- Extension: a failed native-host spawn (host missing or no reply) now
+  retries after 15 s instead of waiting the full 60 s throttle – a dead
+  daemon no longer leaves "Browser über Tor" dark for a minute.
 - Security: the local API no longer answers arbitrary web pages. The
   wildcard CORS header is gone (only the torspeed extension gets CORS),
   requests with a foreign `Origin` or a non-loopback `Host` (DNS

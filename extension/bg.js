@@ -104,14 +104,18 @@ function errSync(){
 
 // Native host starts 'torspeed --serve' if it is not running. Only on
 // browser/extension start and when the status fetch fails – throttled
-// to one spawn per 60 s (service workers wake every ~30 s).
+// to one spawn per 60 s (service workers wake every ~30 s). A failed
+// attempt (host missing, no reply) may retry sooner, after 15 s – a
+// dead daemon must not leave "Browser über Tor" dark for a minute.
 async function ensureServer(){
- const st=await chrome.storage.local.get({lastNm:0});
- if(Date.now()-st.lastNm<60000)return;
+ const st=await chrome.storage.local.get({lastNm:0,nmOk:true});
+ if(Date.now()-st.lastNm<(st.nmOk?60000:15000))return;
  await chrome.storage.local.set({lastNm:Date.now()});
- try{chrome.runtime.sendNativeMessage('com.torspeed.host',{ensure:1},()=>{
-  if(chrome.runtime.lastError)console.log('NM host missing: torspeed --install-ext');
- });}catch(e){}}
+ try{chrome.runtime.sendNativeMessage('com.torspeed.host',{ensure:1},r=>{
+  const ok=!chrome.runtime.lastError&&!!(r&&r.ok);
+  if(!ok)console.log('NM host missing: torspeed --install-ext');
+  chrome.storage.local.set({nmOk:ok});
+ });}catch(e){chrome.storage.local.set({nmOk:false});}}
 
 // MV3 workers get suspended: alarms instead of setInterval/EventSource.
 // One status fetch per tick feeds both badge and proxy sync.

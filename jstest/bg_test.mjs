@@ -28,7 +28,7 @@ function makeWorld(){
  const store={},alarms={},calls={set:[],nm:0,fetch:0,badge:[]},
   ls={msg:[],startup:[],installed:[],alarm:[],proxyErr:[]};
  let proxy={levelOfControl:'not_controlled',value:{}},
-  fetchImpl=off,setThrow=false;
+  fetchImpl=off,setThrow=false,nmResp={ok:true,serve:'started'},nmFail=false;
  const chrome={
   storage:{local:{
    get:d=>Promise.resolve(Object.fromEntries(
@@ -53,7 +53,9 @@ function makeWorld(){
    onMessage:{addListener:f=>ls.msg.push(f)},
    onStartup:{addListener:f=>ls.startup.push(f)},
    onInstalled:{addListener:f=>ls.installed.push(f)},
-   sendNativeMessage:(h,m,cb)=>{calls.nm++;if(cb)cb();},
+   sendNativeMessage:(h,m,cb)=>{calls.nm++;
+    chrome.runtime.lastError=nmFail?{message:'connect failed'}:null;
+    if(cb)cb(nmResp);chrome.runtime.lastError=null;},
    lastError:null},
   action:{
    setBadgeBackgroundColor:()=>{},
@@ -67,6 +69,7 @@ function makeWorld(){
    proxy.value.mode=='pac_script',
   setFetch:f=>{fetchImpl=f;},
   setThrow:v=>{setThrow=v;},
+  setNm:(r,fail)=>{nmResp=r;nmFail=!!fail;},
   send:m=>new Promise(res=>ls.msg[0](m,{},res)),
   reset:()=>{calls.set.length=0;calls.fetch=0;calls.nm=0;calls.badge.length=0;}};
 }
@@ -144,6 +147,27 @@ test('replies carry gen: newer toggle wins over stale sync',async()=>{
  const r2=await w.send({proxy:false});
  assert.ok(r1.gen<r2.gen,'gen must increase per intent change');
  assert.equal(r2.on,false);});
+
+test('ensureServer: failure retries at 15 s, success throttles 60 s',async()=>{
+ const w=await world();
+ w.setNm(null,true);
+ w.store.lastNm=0; // the boot tick() already consumed one spawn
+ await w.bg.ensureServer();
+ assert.equal(w.calls.nm,1);
+ assert.equal(w.store.nmOk,false);
+ await w.bg.ensureServer();
+ assert.equal(w.calls.nm,1,'inside the 15 s retry window');
+ w.store.lastNm=Date.now()-16000;
+ await w.bg.ensureServer();
+ assert.equal(w.calls.nm,2,'failed spawn may retry sooner');
+ w.setNm({ok:true,serve:'started'},false);
+ w.store.lastNm=Date.now()-16000;
+ await w.bg.ensureServer();
+ assert.equal(w.calls.nm,3);
+ assert.equal(w.store.nmOk,true);
+ w.store.lastNm=Date.now()-16000;
+ await w.bg.ensureServer();
+ assert.equal(w.calls.nm,3,'success still throttles to 60 s');});
 
 test('set() rejected by another extension: on:false + error',async()=>{
  const w=await world();w.setFetch(ok);w.setThrow(true);
