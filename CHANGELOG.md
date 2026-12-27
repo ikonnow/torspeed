@@ -1,5 +1,101 @@
 # Changelog
 
+## v0.8
+
+- Popup reworked towards Chromium extension best practices: real CSS
+  reset (the default 8 px body margin plus content-box padding used to
+  push the toggle switches past the window edge), width 210 → 250 px (exact sizing, no default-margin waste),
+  the big number grows 29 → 44 px and shrinks-to-fit instead of
+  overflowing, and empty probe/log/result rows collapse instead of
+  reserving blank space.
+- Popup and dashboard: the big number gains a live / max-possible
+  toggle in the caption row, defaulting to *auto* – live throughput
+  while traffic actually flows, otherwise the maximum the current route
+  can do (the measured Tor value when the tab is routed via Tor, the
+  no-Tor baseline otherwise). Flipping the toggle leaves auto mode until
+  the next finished measurement; the choice persists across popup
+  openings (`chrome.storage`) and dashboard reloads (`localStorage`).
+  The "auto" chip next to the toggle is clickable in manual mode and
+  returns to auto – without it manual mode was a dead end whenever no
+  measurement can finish (e.g. no Tor daemon reachable).
+- Popup and dashboard warn in the status line when no usable Tor daemon
+  exists (orange, replacing the pin status) – clicking "Find fastest
+  exit" in that state used to just flip the button back with only a tiny
+  log line as feedback, looking exactly like a broken hunt.
+- Dashboard rebuilt to mirror the popup one-to-one: same elements,
+  order and mode logic, the same toggle switches instead of native
+  checkboxes, German/English detection – log viewer and "Open Tor
+  window" folded into collapsed `<details>` sections below the primary
+  controls.
+- Popup can be popped out into a floating window (arrow button, top
+  right) that survives focus loss – extension popups close the moment
+  they lose focus, so watching live traffic was impossible without it.
+  The detached copy is the same page with full extension privileges and
+  does not offer to spawn further windows.
+- Accessibility pass: the toggle switches were `display:none` inputs and
+  therefore unreachable by keyboard – they are now invisible overlays
+  that keep focus, get a focus ring, and every icon-only control carries
+  an aria-label (the visible label text sits outside the `<label>`, so
+  screen readers used to read nothing at all).
+- Extension finally ships proper icons (16/32/48/128, speedometer in
+  torspeed green) instead of the default puzzle piece, plus a tooltip
+  title on the toolbar action. `torspeed --install-ext` installs the
+  icons along with the rest.
+- Staleness fix: when traffic stops, the display now flips back to
+  "max possible" ~4 s later instead of whenever the next 5 s poll
+  happened to fire – Tor sends no bandwidth events at all while idle,
+  so nothing else triggered the re-render.
+- Detail pass measured against WCAG contrast ratios: the light scheme
+  rendered the result green at 2.6:1 and the Compare link at 1.8:1
+  (AA needs 4.5:1) – both now pass, as do the previously marginal
+  log/meta lines in the dark scheme. The Compare control was an `<a>`
+  without href and therefore unreachable by keyboard; it is a real
+  button now, the popout button grew to a 24 px hit target with a
+  visible focus ring, the popup document carries a `<title>` (the
+  detached window's title bar used to show the raw chrome-extension
+  URL) and a dynamic `lang`, and `prefers-reduced-motion` disables the
+  pulse/slider animations. The popout glyph is now the conventional
+  open-in-new icon (box with an arrow breaking out top right) instead
+  of a bare arrow. Button text now passes AA as well: white on the
+  green measured 2.5:1 and white on the light scheme's secondary gray
+  2.9:1 – the buttons are near-black on green and dark on light gray
+  now.
+- Always-on-top overlay: once popped out, a pin button (same corner)
+  re-hosts the UI in a document picture-in-picture window – the only
+  kind of window Chromium allows extensions to float above others
+  (`chrome.windows`' `alwaysOnTop` is read-only). The PiP context has
+  no extension APIs of its own, so the detached window injects a shim
+  delegating storage/messaging to its real chrome object before
+  booting popup.js there, then minimizes itself to keep that bridge
+  (and the browser-proxy toggle) alive; closing the overlay restores
+  the detached window and re-syncs whatever was changed inside the
+  overlay (display mode, routing toggles, daemon state). The overlay's
+  content size is passed exactly at creation – resizing inside a PiP
+  programmatically requires a user gesture per specification, so it
+  could never correct itself afterwards – and content growth no longer
+  clips horizontally (a vertical scrollbar would eat 15 px of the
+  fixed width). The position is Chromium's alone: the specification
+  forbids positioning control as spoofing protection, so the window
+  opens at the bottom right of the screen and reuses the last manual
+  position while the detached window lives (the cache is in-memory
+  only, nothing is persisted across sessions). Verified end-to-end
+  including toggle interaction through the bridge.
+- Resizable contexts flow with the window: in the detached window and
+  the overlay the panel is no longer hard-wired to 250 px – rows and
+  buttons stretch and the big number scales with the width (viewport
+  units), so manually resizing no longer leaves a dead frame. The
+  action popup itself deliberately stays fixed-width: it has no
+  viewport of its own (Chromium measures it around the content), so
+  viewport units would be circular there.
+- Popout positioning and exact-fit sizing: the detached window opens
+  near the browser window's top right (where the action popup visually
+  hangs) instead of wherever Chromium cascades, and calibrates its
+  size onto the content by measuring its own frame (outer minus inner)
+  rather than guessing static chrome offsets – this re-fits when the
+  content height changes but stops permanently once the user resizes
+  manually. The PiP inherits that calibrated size through the creation
+  hints.
+
 ## v0.7
 
 - Security: the local API no longer answers arbitrary web pages. The

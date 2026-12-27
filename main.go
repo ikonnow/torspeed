@@ -3195,62 +3195,181 @@ func (s *server) bwPump() {
 	}
 }
 
-const dashHTML = `<!doctype html><meta charset=utf-8><title>torspeed</title>
+const dashHTML = `<!doctype html><html lang=en><meta charset=utf-8><title>torspeed</title>
 <style>
-body{background:#111;color:#eee;font:16px/1.5 system-ui;max-width:640px;margin:2em auto;padding:0 1em}
-#speed{font-size:4em;font-weight:700}
-#speed.hunt{color:#2b6}
+*{box-sizing:border-box}
+body{background:#111;color:#eee;font:13px system-ui;max-width:560px;
+ margin:1.5em auto;padding:0 12px;display:flex;flex-direction:column;gap:4px}
+#s{font-size:56px;font-weight:700;line-height:1.05;white-space:nowrap;
+ overflow:hidden}
+#s small{font-size:20px;font-weight:400;color:#888}
+#s.hunt{color:#2b6}
 @keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.12)}100%{transform:scale(1)}}
-#speed.pulse{animation:pop .4s}
-#cap{color:#888;font-size:13px}
-#lv,#eip{color:#777;font-size:12px}
-#res,#stat{color:#bbb;font-size:14px;min-height:1.3em}
-button{background:#2b6;padding:0.5em 1em;border:0;border-radius:6px;color:#fff;margin:.2em;cursor:pointer}
-button.sec{background:#555}button:disabled{opacity:.4;cursor:default}
-#log{white-space:pre-wrap;font:12px monospace;background:#000;padding:1em;border-radius:6px;max-height:14em;overflow:auto}
-select{background:#222;color:#bbb;border:0;font-size:14px}
-a{color:#6c8;cursor:pointer;margin-left:.5em;font-size:14px}
-label{color:#bbb;font-size:14px}
+#s.pulse{animation:pop .4s}
+#crow{display:flex;justify-content:space-between;align-items:center;
+ min-height:15px;max-width:340px}
+#cap{font-size:11px;color:#888}
+#mw{display:flex;align-items:center;gap:4px}
+#mw.auto{opacity:.55}
+#au{font-size:9px;color:#2b6;letter-spacing:.5px}
+#au.rset{cursor:pointer;border-bottom:1px dotted #2b6}
+#lv,#eip{font-size:11px;color:#888}
+#lv{display:none}
+#r{font-size:12px;color:#9a9}
+#p{font-size:12px;color:#6c8}
+#st{font-size:11px;color:#888;word-break:break-all}
+#st.warn{color:#c93}
+.sr{display:flex;justify-content:space-between;align-items:center;
+ font-size:12px;color:#bbb;max-width:340px}
+.sw{position:relative;width:26px;height:15px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;
+ z-index:1;width:100%;height:100%}
+.sw input:focus-visible+.sl{outline:2px solid #6c8;outline-offset:1px}
+.sl{position:absolute;inset:0;background:#555;border-radius:15px;
+ transition:.2s;cursor:pointer}
+.sl:before{content:'';position:absolute;width:11px;height:11px;left:2px;
+ top:2px;background:#fff;border-radius:50%;transition:.2s}
+input:checked+.sl{background:#2b6}
+input:checked+.sl:before{transform:translateX(11px)}
+select{font-size:11px;max-width:170px;background:#222;color:#bbb;border:0}
+#vs{color:#6c8;font-size:11px;margin-left:5px}
+button.linkbtn{width:auto;padding:1px 2px;background:none;border-radius:3px;
+ cursor:pointer}
+button.linkbtn:focus-visible{outline:2px solid #6c8;outline-offset:1px}
+button{padding:7px 14px;border:0;border-radius:6px;background:#2b6;color:#111;
+ cursor:pointer;font-size:12px;font-weight:600}
+button.sec{background:#555;color:#fff}button:disabled{opacity:.4;cursor:default}
+#btns{display:flex;gap:6px;max-width:340px}
+#btns button{flex:1;padding-left:0;padding-right:0}
+details{font-size:12px;color:#888;margin-top:4px}
+summary{cursor:pointer;color:#777}
+summary:hover{color:#bbb}
+#log{white-space:pre-wrap;font:11px monospace;background:#000;padding:.8em;
+ border-radius:6px;max-height:14em;overflow:auto;margin-top:6px}
+details button{margin-top:6px}
+@media(prefers-reduced-motion:reduce){
+#s.pulse{animation:none}
+.sl,.sl:before{transition:none}}
+@media(prefers-color-scheme:light){
+body{background:#f4f4f4;color:#222}
+#s.hunt{color:#1a8a4a}#s small{color:#888}
+#cap,#st{color:#666}#r{color:#267a40}#lv,#eip{color:#666}.sr{color:#444}
+#p,#vs{color:#267a40}
+.sw input:focus-visible+.sl,button.linkbtn:focus-visible{
+ outline-color:#267a40}
+#au{color:#146c38}.sl{background:#bbb}select{background:#e4e4e4;color:#333}
+button.sec{background:#ddd;color:#333}details{color:#555}summary{color:#666}
+#log{background:#e4e4e4}}
 </style>
-<h1>torspeed</h1>
-<div id=speed>– <small>Mbit/s</small></div>
-<div id=cap>live traffic · Mbit/s</div>
-<div id=lv style="display:none"></div>
+<div id=s><span id=sv>–</span> <small>Mbit/s</small></div>
+<div id=crow><span id=cap></span><span id=mw><span id=au></span><label class=sw><input type=checkbox id=mc><span class=sl></span></label></span></div>
+<div id=lv></div>
 <div id=eip></div>
-<div id=res>–</div>
-<div id=meta></div>
-<div id=stat></div>
-<div>Tor daemon: <select id=ds></select><a id=vs>Compare</a></div>
-<label><input type=checkbox id=vc> System proxy → Tor</label><br>
-<label><input type=checkbox id=bc> Keep improving in background</label><br>
-<button id=h onclick=hunt()>Find fastest exit</button>
-<button class=sec id=n onclick=unpin()>Unpin exit</button>
-<button class=sec id=m onclick=post('measure')>Measure</button>
-<button class=sec onclick=post('open')>Open Tor window</button>
-<div id=log></div>
+<div id=r></div>
+<div id=p></div>
+<div id=st></div>
+<div class=sr><span id=dl></span><span><select id=ds></select><button type=button id=vs class=linkbtn></button></span></div>
+<div class=sr><span id=vl></span><label class=sw><input type=checkbox id=vc><span class=sl></span></label></div>
+<div class=sr><span id=bl></span><label class=sw><input type=checkbox id=bc><span class=sl></span></label></div>
+<div id=btns><button id=h></button><button class=sec id=n></button><button class=sec id=m></button></div>
+<details id=adv><summary id=advs></summary><button class=sec id=ow></button></details>
+<details><summary>Log</summary><div id=log></div></details>
 <script>
-const log=m=>{const l=document.getElementById('log');l.textContent+=m+'\n';l.scrollTop=1e9};
+const de=(navigator.language||'en').toLowerCase().startsWith('de');
+document.documentElement.lang=de?'de':'en';
+const L=de?{cap:'Live-Traffic · Mbit/s',dir:'direkt',pin:'Gepinnt: ',
+ fast:'Bisher schnellster · Mbit/s — ',search:'Suche…',live:'Live-Traffic ',
+ rand:'Zufälliger Exit (kein Pin)',run:'Suche läuft…',
+ probe:'Probe ',dm:'Tor-Daemon',vs:'Vergleichen',nr:' (nicht bereit)',
+ vp:'Systemproxy → Tor',
+ hunt:'Schnellsten Exit suchen',stop:'Stoppen & Besten behalten',
+ unpin:'Exit-Pin lösen',cancel:'Abbrechen (Pin lösen)',meas:'Messen',
+ eip:'Exit-IP ',bl:'Im Hintergrund weiter optimieren',
+ nd:'Kein Tor-Daemon erreichbar – Tor-Fenster öffnen?',
+ maxT:'max möglich · Tor · Mbit/s',maxD:'max möglich · direkt · Mbit/s',
+ auto:'auto',ow:'Tor-Fenster öffnen',adv:'Erweitert',off:'offline'}:
+{cap:'live traffic · Mbit/s',dir:'direct',pin:'Pinned: ',
+ fast:'fastest so far · Mbit/s — ',search:'searching…',live:'live traffic ',
+ rand:'Random exit (not pinned)',run:'Hunting…',
+ probe:'Probe ',dm:'Tor daemon',vs:'Compare',nr:' (not ready)',
+ vp:'System proxy → Tor',
+ hunt:'Find fastest exit',stop:'Stop & keep best',
+ unpin:'Unpin exit',cancel:'Cancel (unpin)',meas:'Measure',
+ eip:'exit IP ',bl:'Keep improving in background',
+ nd:'no Tor daemon reachable – open a Tor window?',
+ maxT:'max possible · Tor · Mbit/s',maxD:'max possible · direct · Mbit/s',
+ auto:'auto',ow:'Open Tor window',adv:'Advanced',off:'offline'};
+const $=i=>document.getElementById(i);
+const SV=$('sv'),S=$('s'),LV=$('lv'),R=$('r'),T=$('st'),H=$('h'),
+ Q=$('p'),VC=$('vc'),BC=$('bc'),NB=$('n'),MB=$('m'),DS=$('ds'),
+ VS=$('vs'),MC=$('mc'),MW=$('mw'),AU=$('au'),EIP=$('eip');
+$('cap').textContent=L.cap;$('vl').textContent=L.vp;
+$('dl').textContent=L.dm;$('bl').textContent=L.bl;VS.textContent=L.vs;
+MB.textContent=L.meas;AU.textContent=L.auto;
+$('ow').textContent=L.ow;$('advs').textContent=L.adv;
+// the icon-only toggles need accessible names – the visible text sits
+// outside the <label>, so screen readers would otherwise read nothing
+MC.setAttribute('aria-label',L.cap);
+$('ds').setAttribute('aria-label',L.dm);
+VC.setAttribute('aria-label',L.vp);BC.setAttribute('aria-label',L.bl);
+const log=m=>{const l=$('log');l.textContent+=m+'\n';l.scrollTop=1e9};
 const post=p=>fetch('/api/'+p,{method:'POST'});
-let hunting=false,dkey='',live='–',huntBest={v:0,n:''},
- liveProbe={v:0,n:''},shownV=0,anim=0;
-const speed=document.getElementById('speed'),cap=document.getElementById('cap'),
- lv=document.getElementById('lv');
+let hunting=false,dkey='',lastS=null,progAt=0,
+ live='–',huntBest={v:0,n:''},liveProbe={v:0,n:''},
+ shownV=0,anim=0,ver='',
+ liveNum=0,lastBwAt=0,dispMode='auto';
+// Display mode state machine: 'auto' (default – live while traffic flows,
+// otherwise the possible maximum), or manual 'live'/'max' once the user
+// flips the toggle. Every finished measurement (mbps event) re-enters auto.
+try{const v=localStorage.dispMode;
+ if(['auto','live','max'].includes(v))dispMode=v;}catch(e){}
+const saveMode=()=>{try{localStorage.dispMode=dispMode;}catch(e){}};
 // While a hunt runs, the big number behaves like a speedometer needle:
 // a faster probe pushes it up instantly, then it glides back down to
 // the true mean – the settled value is the one that gets pinned.
 const truth=()=>Math.max(huntBest.v,liveProbe.v);
 const truthName=()=>liveProbe.v>huntBest.v?liveProbe.n:huntBest.n;
+// Traffic counts as flowing when the averaged BW samples are meaningful
+// and fresh – covers both Tor's per-second events and a dead daemon.
+const liveActive=()=>lastBwAt&&Date.now()-lastBwAt<4000&&liveNum>=0.2;
+// "max possible" is route-dependent: with the system proxy pointed at Tor
+// the tab is bounded by the measured Tor value, otherwise by the no-Tor
+// baseline. Fall back to whichever measurement exists.
+const maxInfo=()=>{
+ const tor=(()=>{if(!lastS)return 0;
+  const bN=(lastS.best_at||0)>=(lastS.last_at||0);
+  return (bN?lastS.best_mbps:lastS.last_mbps)||0;})();
+ const dir=lastS?(lastS.direct_mbps||0):0,routed=VC.checked;
+ let v=routed?tor:dir,kind=routed?'tor':'dir';
+ if(!v){v=routed?dir:tor;kind=routed?'dir':'tor';}
+ return{v,kind};};
+const autoKind=()=>liveActive()||!maxInfo().v?'live':'max';
+// Shrink the big number instead of overflowing (3+ digit direct baselines).
+const fitBig=()=>{
+ let fs=56;S.style.fontSize=fs+'px';
+ while(fs>28&&S.scrollWidth>S.clientWidth+1){fs-=2;S.style.fontSize=fs+'px';}};
+const vis=(el,txt)=>{el.textContent=txt||'';el.style.display=txt?'':'none';};
 const renderBig=()=>{
  if(!hunting){if(anim)cancelAnimationFrame(anim);anim=0;shownV=0;
-  speed.classList.remove('hunt');
-  speed.innerHTML=live+' <small>Mbit/s</small>';
-  cap.textContent='live traffic · Mbit/s';lv.style.display='none';return;}
+  S.classList.remove('hunt');
+  const kind=dispMode=='auto'?autoKind():dispMode,m=maxInfo();
+  if(kind=='max'){
+   SV.textContent=m.v?(m.v<100?m.v.toFixed(1):String(Math.round(m.v))):'–';
+   $('cap').textContent=m.kind=='tor'?L.maxT:L.maxD;
+  }else{
+   SV.textContent=lastBwAt&&Date.now()-lastBwAt<4000?live:'–';
+   $('cap').textContent=L.cap;}
+  MC.checked=kind=='max';
+  MW.classList.toggle('auto',dispMode=='auto');
+  AU.classList.toggle('rset',dispMode!='auto');
+  AU.title=dispMode=='auto'?'':
+   (de?'zurück zum Auto-Modus':'back to auto');
+  LV.style.display='none';fitBig();return;}
  // green only while a running probe beats the leading settled score
- speed.classList.toggle('hunt',liveProbe.v>huntBest.v);
- speed.textContent=shownV?shownV.toFixed(1):'–';
- cap.textContent=shownV?'fastest so far · Mbit/s — '+truthName()
-  :'searching…';
- lv.textContent='live traffic '+live+' Mbit/s';lv.style.display='';};
+ S.classList.toggle('hunt',liveProbe.v>huntBest.v);
+ SV.textContent=shownV?shownV.toFixed(1):'–';
+ $('cap').textContent=shownV?L.fast+truthName():L.search;
+ LV.textContent=L.live+live+' Mbit/s';LV.style.display='';fitBig();};
 const settle=()=>{anim=0;
  const t=truth();
  if(Math.abs(shownV-t)<=0.05){shownV=t;renderBig();return;}
@@ -3261,73 +3380,95 @@ const push=()=>{
  if(t>shownV+0.04){shownV=t;pulse();}
  renderBig();
  if(!anim)anim=requestAnimationFrame(settle);};
-const hunt=()=>{post(hunting?'stop':'hunt');setTimeout(poll,500)};
-const unpin=()=>{post(hunting?'abort':'unpin');setTimeout(poll,500)};
+H.onclick=()=>{post(hunting?'stop':'hunt');setTimeout(poll,500)};
+NB.onclick=()=>{post(hunting?'abort':'unpin');setTimeout(poll,500)};
+MB.onclick=()=>post('measure');
+$('ow').onclick=()=>post('open');
+DS.onchange=()=>post('daemon?addr='+encodeURIComponent(DS.value));
+VS.onclick=()=>post('compare');
+// Flipping the mode toggle always leaves auto mode: the click itself is
+// the manual choice (left = live, right = max possible).
+MC.onchange=()=>{dispMode=MC.checked?'max':'live';saveMode();renderBig();};
+// Manual mode would otherwise be a dead end whenever no measurement can
+// finish (e.g. no Tor daemon) - the auto chip is the way back.
+AU.onclick=()=>{if(dispMode!='auto'){dispMode='auto';saveMode();renderBig();}};
+VC.onchange=()=>
+ fetch('/api/proxy?on='+(VC.checked?1:0),{method:'POST'})
+ .then(r=>r.json()).then(d=>{VC.checked=d.proxy;renderBig();})
+ .catch(()=>{VC.checked=!VC.checked});
+BC.onchange=()=>
+ fetch('/api/boost?on='+(BC.checked?1:0),{method:'POST'})
+ .then(r=>r.json()).then(d=>{BC.checked=d.boost_auto})
+ .catch(()=>{BC.checked=!BC.checked});
 const fmtRes=s=>{
- const bestNewer=(s.best_at||0)>=(s.last_at||0);
- const v=bestNewer?s.best_mbps:s.last_mbps,t=bestNewer?s.best_at:s.last_at;
+ const bN=(s.best_at||0)>=(s.last_at||0);
+ const v=bN?s.best_mbps:s.last_mbps,t=bN?s.best_at:s.last_at;
  const parts=[];
  if(v){let x='Tor '+v.toFixed(1);
-  if(t)x+=' ('+Math.max(0,Math.round((Date.now()/1000-t)/60))+' min ago)';
+  if(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));
+   x+=de?' (vor '+m+' Min)':' ('+m+' min ago)';}
   parts.push(x);}
- if(s.direct_mbps>0)parts.push('direct '+Math.round(s.direct_mbps)+' Mbit/s');
- return parts.length?parts.join(' · '):'–';};
-const poll=()=>fetch('/api/status').then(r=>r.json()).then(s=>{
+ if(s.direct_mbps>0)parts.push(L.dir+' '+Math.round(s.direct_mbps)+' Mbit/s');
+ return parts.length?parts.join(' · '):'';};
+function poll(){fetch('/api/status').then(r=>r.json()).then(s=>{
+ lastS=s;ver=s.version||'';
  hunting=!!s.hunting;
  huntBest={v:s.hunt_best_mbps||0,n:s.hunt_best_name||''};
  if(!hunting)liveProbe={v:0,n:''};
+ VC.checked=!!s.proxy;
+ BC.checked=!!s.boost_auto;
+ // boost status in #p, but never over an active probe line
+ if(Date.now()-progAt>2000)
+  vis(Q,(s.boost&&!hunting)?
+   'Boost: '+(s.boost_probes||0)+(de?' Tests':' probes')+' · '+
+   (s.boost_switches||0)+' '+
+   (de?'Wechsel':((s.boost_switches||0)==1?'switch':'switches')):'');
  renderBig();
- const h=document.getElementById('h'),n=document.getElementById('n');
- h.textContent=hunting?'Stop & keep best':'Find fastest exit';
- h.className=hunting?'sec':'';
- n.textContent=hunting?'Cancel (unpin)':'Unpin exit';
- document.getElementById('m').disabled=hunting;
- document.getElementById('res').textContent=fmtRes(s);
- let t=s.pinned_exit?'Pinned: '+(s.pinned_name||s.pinned_exit.slice(0,12)+'…')
-  :'Random exit (not pinned)';
- document.getElementById('stat').textContent=(hunting?'Hunting… ':'')+t+
-  (s.version?' · '+s.version:'');
- const dl=s.daemons||[],ds=document.getElementById('ds'),
-  key=dl.map(x=>x.addr+(x.ready?1:0)).join();
- if(key!==dkey){dkey=key;ds.innerHTML='';
+ H.textContent=hunting?L.stop:L.hunt;
+ H.className=hunting?'sec':'';
+ NB.textContent=hunting?L.cancel:L.unpin;
+ MB.disabled=hunting;
+ vis(R,fmtRes(s));
+ vis(EIP,s.exit_ip?L.eip+s.exit_ip+
+  (s.exit_name?' ('+s.exit_name+')':''):'');
+ const dl=s.daemons||[],noDaemon=!dl.some(x=>x.ready);
+ let t=noDaemon?L.nd:s.pinned_exit?L.pin+(s.pinned_name||s.pinned_exit.slice(0,12)+'…')
+  :L.rand;
+ T.classList.toggle('warn',noDaemon);
+ T.textContent=(hunting?L.run+' ':'')+t+(noDaemon?'':(ver?' · '+ver:''));
+ const key=dl.map(x=>x.addr+(x.ready?1:0)).join();
+ if(key!==dkey){dkey=key;DS.innerHTML='';
   dl.forEach(x=>{const o=document.createElement('option');o.value=x.addr;
-   o.textContent=x.name+(x.ready?'':' (not ready)');ds.appendChild(o)});}
- dl.forEach(x=>{if(s.daemon&&s.daemon.indexOf(x.addr)>=0)ds.value=x.addr});
- document.getElementById('vc').checked=!!s.proxy;
- document.getElementById('bc').checked=!!s.boost_auto;
- if(s.boost&&!hunting)document.getElementById('meta').textContent=
-  'boost: '+(s.boost_probes||0)+' probes · '+(s.boost_switches||0)+
-  ' switch'+((s.boost_switches||0)==1?'':'es');
- document.getElementById('eip').textContent=s.exit_ip?'exit IP '+s.exit_ip+
-  (s.exit_name?' ('+s.exit_name+')':''):'';
-}).catch(()=>{document.getElementById('stat').textContent='offline';});
-document.getElementById('ds').onchange=e=>
- post('daemon?addr='+encodeURIComponent(e.target.value));
-document.getElementById('vs').onclick=()=>post('compare');
-document.getElementById('vc').onchange=e=>
- fetch('/api/proxy?on='+(e.target.checked?1:0),{method:'POST'})
- .then(r=>r.json()).then(d=>{e.target.checked=d.proxy})
- .catch(()=>{e.target.checked=!e.target.checked});
-document.getElementById('bc').onchange=e=>
- fetch('/api/boost?on='+(e.target.checked?1:0),{method:'POST'})
- .then(r=>r.json()).then(d=>{e.target.checked=d.boost_auto})
- .catch(()=>{e.target.checked=!e.target.checked});
+   o.textContent=x.name+(x.ready?'':L.nr);DS.appendChild(o)});}
+ dl.forEach(x=>{if(s.daemon&&s.daemon.indexOf(x.addr)>=0)DS.value=x.addr});
+}).catch(()=>{T.textContent=L.off;vis(R,'');});}
 const es=new EventSource('/events');
 const bws=[];
-const pulse=()=>{speed.classList.remove('pulse');void speed.offsetWidth;
- speed.classList.add('pulse');};
+// staleness has no timer of its own - re-arm a one-shot render per event so
+// the display flips back to "max" ~4s after traffic stops, not at next poll
+let staleT=0;
+const pulse=()=>{S.classList.remove('pulse');void S.offsetWidth;
+ S.classList.add('pulse');};
 es.onmessage=e=>{const d=JSON.parse(e.data);
  if(d.type=='bw'){bws.push(d.down);if(bws.length>3)bws.shift();
-  live=(bws.reduce((a,b)=>a+b,0)/bws.length*8/1e6).toFixed(1);
-  renderBig();document.title='⬇ '+live+' Mbit/s';}
+  lastBwAt=Date.now();
+  liveNum=bws.reduce((a,b)=>a+b,0)/bws.length*8/1e6;
+  live=liveNum.toFixed(1);
+  renderBig();document.title='⬇ '+live+' Mbit/s';
+  clearTimeout(staleT);staleT=setTimeout(renderBig,4100);}
  if(d.type=='best'){huntBest={v:d.v,n:d.name};push();}
- if(d.type=='prog'){liveProbe={v:d.v,n:d.name};
-  document.getElementById('meta').textContent='probe '+(d.name?d.name+': ':'')+d.v.toFixed(1)+' Mbit/s';
+ if(d.type=='prog'){liveProbe={v:d.v,n:d.name};progAt=Date.now();
+  vis(Q,L.probe+(d.name?d.name+': ':'')+d.v.toFixed(1)+' Mbit/s');
   push();}
- if(d.type=='log'){log(d.msg);poll();}
- if(d.type=='mbps'){log('→ '+d.v+' Mbit/s');poll();}};
+ // a finished measurement re-enters auto mode – the fresh number is the
+ // one worth seeing, the user can still flip back manually afterwards
+ if(d.type=='mbps'){vis(Q,'');log('→ '+d.v+' Mbit/s');
+  if(dispMode!='auto'){dispMode='auto';saveMode();}
+  poll();}
+ if(d.type=='log'){log(d.msg);poll();}};
 poll();setInterval(poll,5000);
-</script>`
+</script>
+`
 
 func (s *server) run(port int) error {
 	go s.bwPump()
@@ -3422,7 +3563,7 @@ const extID = "dggpglknpcbfncdfphghhbobapcihhob"
 // install them anywhere (--install-ext). The files under extension/ are the
 // single source of truth.
 //
-//go:embed extension/manifest.json extension/popup.html extension/popup.js extension/bg.js
+//go:embed extension/manifest.json extension/popup.html extension/popup.js extension/bg.js extension/icon16.png extension/icon32.png extension/icon48.png extension/icon128.png
 var extensionFS embed.FS
 
 // nmHostDirs returns the NativeMessagingHosts directories per OS; the

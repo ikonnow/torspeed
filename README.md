@@ -24,6 +24,14 @@ Then `brave://extensions` → **Developer mode** → **Load unpacked** →
 toolbar icon — the extension auto-starts `torspeed --serve` (API +
 dashboard `127.0.0.1:8765`), which finds your Tor daemon or spawns one.
 
+The popup shows live throughput while traffic flows, otherwise the
+maximum the current route can do (a manual live/max toggle sits in the
+caption row). Two window controls hide in the top right corner: the
+arrow pops the UI out into a floating window that survives focus loss,
+and the pin inside that window re-hosts it as an always-on-top overlay
+(document picture-in-picture) — both resize freely and the panel flows
+along.
+
 ## What it does
 
 - **Route browser via Tor** — one toggle, all browser traffic through
