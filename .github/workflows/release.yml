@@ -25,13 +25,25 @@ jobs:
       # stamped with the tag as version
       - run: make release
 
+      # release notes come from the matching CHANGELOG.md section – they
+      # should read like the changelog, not like a bare commit list; fall
+      # back to generated notes when the tag has no section
       - name: create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
-          gh release create "${{ github.ref_name }}" \
+          awk -v tag="## $TAG" '$0==tag{f=1;next} /^## v[0-9]/{if(f)exit} f' \
+            CHANGELOG.md | sed '/./,$!d' > notes.md
+          if [ -s notes.md ]; then
+            NOTES="--notes-file notes.md"
+          else
+            echo "no changelog section for $TAG – falling back to generated notes"
+            NOTES="--generate-notes"
+          fi
+          gh release create "$TAG" \
             torspeed-darwin-arm64 torspeed-darwin-amd64 \
             torspeed-linux-amd64 torspeed-linux-arm64 \
             torspeed-windows-amd64.exe \
-            --title "torspeed ${{ github.ref_name }}" \
-            --generate-notes
+            --title "torspeed $TAG" \
+            $NOTES
